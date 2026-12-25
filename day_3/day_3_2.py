@@ -30,9 +30,9 @@ def _recursive_graph_step(
     distance: int,
     current_node: Coord,
     visted_nodes: set[Coord],
-    tree_graph: dict[Coord, {int, set[Coord]}],
+    tree_graph: dict[Coord, dict[int, set[Coord]]],
     recursion_level: int,
-) -> list[set[Coord]]:
+) -> list[frozenset[Coord]]:
     local_visted_nodes: set[Coord] = set(visted_nodes)
     local_visted_nodes.add(current_node)
 
@@ -71,17 +71,17 @@ def _recursive_graph_step(
 
 
 def _interate_graph_to_find_squares(
-    tree_graph: dict[Coord, {int, set[Coord]}],
-) -> list[set[Coord]]:
+    tree_graph: dict[Coord, dict[int, set[Coord]]],
+) -> list[frozenset[Coord]]:
     """DFS to find cycle"""
 
-    squares: list = []
+    squares: list[frozenset[Coord]] = []
     for from_node, v in tree_graph.items():
         for distance, neighbours in v.items():
             for n in neighbours:
-                visited_nodes: set = set()
+                visited_nodes: set[Coord] = set()
                 visited_nodes.add(from_node)
-                square_list: list[set[Coord]] = _recursive_graph_step(
+                square_list: list[frozenset[Coord]] = _recursive_graph_step(
                     from_node, distance, n, visited_nodes, tree_graph, 1
                 )
 
@@ -94,10 +94,10 @@ def _interate_graph_to_find_squares(
 
 def _build_tree_distance_graph(
     tree_coordinates: list[Coord], debug: bool
-) -> dict[Coord, {int, set[Coord]}]:
+) -> dict[Coord, dict[int, set[Coord]]]:
     # Build a graph of trees where each key is a coordinate of a tree
     # with a value being a nested dict with neighbours (set[Coord]) at a distance (d)
-    tree_graph: dict[Coord, {int, set[Coord]}] = {}
+    tree_graph: dict[Coord, dict[int, set[Coord]]] = {}
     for from_coord in tree_coordinates:
         if from_coord not in tree_graph:
             tree_graph[from_coord] = {}
@@ -150,7 +150,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main():
+def main() -> None:
     args = parse_args()
     input_chart: list[str] = read_input(args.input)
     if args.debug:
@@ -159,10 +159,12 @@ def main():
             print(i)
 
     tree_coordinates: list[Coord] = _get_tree_coordinates(input_chart)
-    tree_distance_graph: dict[Coord, {int, set[Coord]}] = _build_tree_distance_graph(
-        tree_coordinates, args.debug
+    tree_distance_graph: dict[Coord, dict[int, set[Coord]]] = (
+        _build_tree_distance_graph(tree_coordinates, args.debug)
     )
-    squares: list[set[Coord]] = _interate_graph_to_find_squares(tree_distance_graph)
+    squares: list[frozenset[Coord]] = _interate_graph_to_find_squares(
+        tree_distance_graph
+    )
 
     print("FINAL LIST OF SQUARES!")
     print(squares)
