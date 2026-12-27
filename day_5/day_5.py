@@ -3,36 +3,58 @@ from itertools import product
 from pathlib import Path
 
 
+def process_command(
+    command: str, value: int, dynamic_cache: dict[int, dict[str, int]]
+) -> int:
+    # Check the cache
+    if value in dynamic_cache and command in dynamic_cache[value]:
+        value = dynamic_cache[value][command]
+
+    # Cache miss, calculate from scratch and save the calculation
+    else:
+        old_value: int = value
+
+        if "*" in command:
+            value *= int(command[1:])
+        elif "/" in command:
+            value = value // int(command[1:])
+        elif "->" in command:
+            old_digit, new_digit = command.split("->")
+            value = int(str(value).replace(old_digit, new_digit))
+        elif command == "oct":
+            # format(..., 'o') gives '-10' for -8, unlike oct() which gives '-0o10'
+            value = int(format(value, "o"))
+        elif command == "bksp":
+            remaining = str(value)[:-1]
+            value = int(remaining) if remaining not in ("", "-") else 0
+        elif str.isnumeric(command):
+            value = int(command) if value == 0 else int(str(value) + command)
+        else:
+            raise RuntimeError("Unhandled Command")
+
+        # Add value to cache
+        if old_value not in dynamic_cache:
+            dynamic_cache[old_value] = {}
+
+        dynamic_cache[old_value][command] = value
+
+    return value
+
+
 def get_values_from_combinations(combinations: list[tuple]):
-    unique_values: dict[int, tuple] = dict()
+    unique_values: dict[int, tuple] = {}
+
+    # Build a cache at distance x get a nested dict of operation and what it returns for easy lookup instead of calc
+    dynamic_cache: dict[int, dict[str, int]] = {}
     for c in combinations:
         value: int = 0
-
-        print(c)
         for command in c:
-            if "*" in command:
-                value *= int(command[1:])
-            elif "/" in command:
-                value = value // int(command[1:])
-            elif "->" in command:
-                old_digit, new_digit = command.split("->")
-                value = int(str(value).replace(old_digit, new_digit))
-            elif command == "oct":
-                # format(..., 'o') gives '-10' for -8, unlike oct() which gives '-0o10'
-                value = int(format(value, "o"))
-            elif command == "bksp":
-                remaining = str(value)[:-1]
-                value = int(remaining) if remaining not in ("", "-") else 0
-            elif str.isnumeric(command):
-                value = int(command) if value == 0 else int(str(value) + command)
-            else:
-                raise RuntimeError("Unhandled Command")
+            value = process_command(command, value, dynamic_cache)
 
         if value not in unique_values:
             unique_values[value] = c
 
-    print(unique_values)
-    print(sum([k for k in unique_values]))
+    return unique_values
 
 
 def build_combinations(
@@ -61,7 +83,7 @@ def build_combinations(
 
 def read_input(path: Path) -> list[str]:
     with open(path, "r") as file:
-        return file.read().replace("[", "").replace("]", "").split(" ")
+        return file.read().strip().replace("[", "").replace("]", "").split(" ")
 
 
 def parse_args() -> argparse.Namespace:
@@ -85,11 +107,14 @@ def main() -> None:
     args = parse_args()
     instructions: list[str] = read_input(args.input)
 
-    combinations: list[tuple] = build_combinations(
-        instructions, _MAX_NUMBER_COMBINATIONS
-    )
+    if not args.parttwo:
+        combinations: list[tuple] = build_combinations(
+            instructions, _MAX_NUMBER_COMBINATIONS
+        )
 
-    get_values_from_combinations(combinations)
+        unique_values = get_values_from_combinations(combinations)
+
+        print(sum([k for k in unique_values]))
 
 
 if __name__ == "__main__":
