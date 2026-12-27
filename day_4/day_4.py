@@ -3,70 +3,41 @@ from itertools import batched
 from pathlib import Path
 
 
-def _compare_chunks_with_wildcards(target_pattern: str, candidate_pattern: str):
-    # Find wildcards ? in each string and replace them with the char in the other string to force a match
+def _merge_chunks(pattern: str, chunk: str) -> str:
+    """Merge chunk into pattern, filling wildcards. None if they conflict.
 
-    new_target_pattern: str = ""
-    for i in range(len(target_pattern)):
-        if (
-            target_pattern[i] == "?"
-            and i < len(candidate_pattern)
-            and candidate_pattern[i] == "?"
-        ):
-            new_target_pattern += "?"  # Keep the wildcard
+    Ex:
+    pattern = "a?a", chunk = "aba" -> "aba"
+    pattern = "??a", chunk = "b??" -> "b?a"
+    pattern = "a?a", chunk = "ab" -> "aba"
+    patten = "a?a", chunk = "b" -> "" #No repeatable pattern
+    """
 
-        elif (
-            target_pattern[i] == "?"
-            and i < len(candidate_pattern)
-            and candidate_pattern[i] != "?"
-        ):
-            new_target_pattern += candidate_pattern[i]
-        else:
-            new_target_pattern += target_pattern[i]
-
-    print(f"target: {target_pattern} -> {new_target_pattern}")
-
-    new_candidate_pattern: str = ""
-    for i in range(len(candidate_pattern)):
-        if candidate_pattern[i] == "?" and target_pattern[i] == "?":
-            new_candidate_pattern += "?"  # Keep the wildcard
-
-        elif candidate_pattern[i] == "?" and target_pattern[i] != "?":
-            new_candidate_pattern += target_pattern[i]
-        else:
-            new_candidate_pattern += candidate_pattern[i]
-
-    return (
-        new_target_pattern.startswith(new_candidate_pattern),
-        new_target_pattern,
-        new_candidate_pattern,
-    )
+    if any(p != c and "?" not in (p, c) for p, c in zip(pattern, chunk)):
+        return ""
+    merged = "".join(c if p == "?" else p for p, c in zip(pattern, chunk))
+    return merged + pattern[len(chunk) :]  # last chunk may be shorter
 
 
-def _iterate_chunks(chunks: list[str]):
-    target_pattern: str = chunks.pop(0)
+def _find_repeatable_pattern(chunks: list[str], _debug: bool):
+    target_pattern, *remaining_chunks = chunks
 
-    if not chunks:
-        raise ValueError("Empty Input")
-
-    new_target_pattern = target_pattern  # Default assign
+    _debug_init_target_pattern: str = target_pattern  # Default assign
     # Compare every subsequent pattern to target_pattern
-    for c in chunks:
-        is_repeatable, new_target_pattern, _ = _compare_chunks_with_wildcards(
-            target_pattern, c
-        )
+    for c in remaining_chunks:
+        target_pattern = _merge_chunks(target_pattern, c)
 
-        if not is_repeatable:
-            print(f"No match for {target_pattern}")
+        if not target_pattern:
+            if _debug:
+                print(f"No match for {_debug_init_target_pattern}")
             return None
 
-        target_pattern = new_target_pattern
+    if _debug:
+        print(f"Found repeatable pattern : {target_pattern}")
+    return target_pattern
 
-    print(f"Found repeatable pattern(s) : {new_target_pattern}")
-    return new_target_pattern
 
-
-def minimze_instructions(barcode: str) -> int:
+def minimze_instructions(barcode: str, _debug) -> int:
     print(f"barcode = {barcode}")
     l: int = len(barcode)
     bc = [b for b in barcode]  # array representation of barcode
@@ -76,19 +47,19 @@ def minimze_instructions(barcode: str) -> int:
             "".join(b) for b in batched(bc, chunk_size)
         ]  # Represent as string to make substring matching work
 
-        repeatable_pattern: str | None = _iterate_chunks(chunks)
+        repeatable_pattern: str | None = _find_repeatable_pattern(chunks, _debug)
 
-        # If there is a repatable pattern, return the length and break. No need to find a longer
+        # If there is a repatable pattern, return the length and break. No need to find a longer one
         if repeatable_pattern:
-            return len(repeatable_pattern)
+            return chunk_size
 
-    return l  # fallback
+    return l  # fallback - pattern is the entire barcode
 
 
-def process_barcodes(barcodes: list[str]):
+def process_barcodes(barcodes: list[str], _debug: bool):
     ttl_cost: int = 0
     for b in barcodes:
-        ttl_cost += minimze_instructions(b)
+        ttl_cost += minimze_instructions(b, _debug)
 
     return ttl_cost
 
@@ -126,9 +97,9 @@ def main() -> None:
         input: list[str] = read_input_2(args.input)
     else:
         input: list[str] = read_input(args.input)
-    ttl_cost: int = process_barcodes(input)
+    ttl_cost: int = process_barcodes(input, args.debug)
 
-    print(f"Part 1 - Total Cost : {ttl_cost}")
+    print(f"Total Cost : {ttl_cost}")
 
 
 if __name__ == "__main__":
