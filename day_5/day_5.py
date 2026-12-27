@@ -1,4 +1,5 @@
 import argparse
+from collections import deque
 from itertools import product
 from pathlib import Path
 
@@ -39,6 +40,31 @@ def process_command(
         dynamic_cache[old_value][command] = value
 
     return value
+
+
+def bfs_commands_iter(instruction_set: set[str], max_number: int) -> dict[int, tuple]:
+    """BFS instructions to find all unique values which can be constructed from the instructions_set
+
+    Use BFS to quickly prune dead branches. Only need to find one set of instructions for each value.
+    Otherwise we could loop forever e.g. 0 --"5"--> 5 --"bksp"--> 0 --"5"--> 5 ..."""
+    # Collect unique values - init for path "do nothing"
+    unique_values: dict[int, tuple] = {0: ("",)}
+
+    # Build a cache at distance x to get a nested dict of operations and what it returns for easy lookup instead of calc
+    dynamic_cache: dict[int, dict[str, int]] = {}
+
+    queue: deque[int] = deque([0])
+
+    while queue:
+        node_value = queue.popleft()
+        for command in instruction_set:
+            value = process_command(command, node_value, dynamic_cache)
+            if value > max_number or value in unique_values:
+                continue
+            unique_values[value] = (*unique_values[node_value], command)
+            queue.append(value)
+
+    return unique_values
 
 
 def get_values_from_combinations(combinations: list[tuple]):
@@ -103,18 +129,23 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    _MAX_NUMBER_COMBINATIONS: int = 3
     args = parse_args()
     instructions: list[str] = read_input(args.input)
 
     if not args.parttwo:
+        # if args.parttwo:
+        _MAX_NUMBER_COMBINATIONS: int = 3
         combinations: list[tuple] = build_combinations(
             instructions, _MAX_NUMBER_COMBINATIONS
         )
 
         unique_values = get_values_from_combinations(combinations)
+    else:
+        instruction_set: set[str] = {i for i in instructions}
+        max_number = 9999
+        unique_values = bfs_commands_iter(instruction_set, max_number)
 
-        print(sum([k for k in unique_values]))
+    print(sum([k for k in unique_values]))
 
 
 if __name__ == "__main__":
